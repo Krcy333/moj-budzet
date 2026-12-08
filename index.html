@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mój budżet i dziennik tradingowy</title>
+<meta name="description" content="Osobista aplikacja: budżet (przychody, edukacja, inwestycje, wydatki, stan konta, majątek, poprawa w %) i dziennik tradingowy (statystyki, krzywa kapitału, dyscyplina).">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--text:#1d2433;--muted:#6b7280;--accent:#2f5597;--kpi:#dfeaf7;--big:#e3f2e6;--line:#e5e7eb;--good:#1e7b3a;--bad:#b42318;--input:#fff;--warn:#fff4d6}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0f1420;--card:#1a2130;--text:#e8ecf4;--muted:#9aa4b5;--accent:#6ea8ff;--kpi:#22304a;--big:#1f3a2a;--line:#2c3648;--good:#5fd38a;--bad:#ff8a80;--input:#111827;--warn:#3a3016}}
+:root[data-theme="dark"]{--bg:#0f1420;--card:#1a2130;--text:#e8ecf4;--muted:#9aa4b5;--accent:#6ea8ff;--kpi:#22304a;--big:#1f3a2a;--line:#2c3648;--good:#5fd38a;--bad:#ff8a80;--input:#111827;--warn:#3a3016}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.wrap{max-width:1150px;margin:0 auto;padding:16px 14px 50px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1{font-size:21px;margin:0;color:var(--accent)}
+h2{font-size:16px;margin:0 0 10px;color:var(--accent)}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tab{background:transparent;color:var(--text);padding:8px 14px;font-weight:600;border-radius:9px}
+.tab.active{background:var(--accent);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.grid{display:grid;gap:12px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.g5{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.kpi{background:var(--kpi);border-radius:12px;padding:12px;text-align:center}
+.kpi.big{background:var(--big)}
+.kpi .lab{font-size:12px;color:var(--muted);margin-bottom:6px}
+.kpi .val{font-size:19px;font-weight:700}
+.kpi .sub{font-size:12px;color:var(--muted);margin-top:4px}
+.pos{color:var(--good)} .neg{color:var(--bad)} .muted{color:var(--muted);font-size:13px}
+form.f{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--input);color:var(--text);font-size:15px;font-family:inherit}
+textarea{min-height:60px;resize:vertical}
+button{padding:10px 14px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:14px;cursor:pointer;font-weight:600}
+button.ghost{background:transparent;color:var(--bad);border:1px solid var(--line);padding:4px 8px;font-size:12px;font-weight:500}
+button.sec{background:var(--kpi);color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;background:var(--kpi)}
+.bar{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:6px}
+.bar>span{display:block;height:100%;background:var(--accent)}
+.bar>span.over{background:var(--bad)}
+.cmp{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.foot{font-size:12px;color:var(--muted);margin-top:8px}
+.warn{background:var(--warn);border-radius:10px;padding:10px;font-size:13px;margin-top:8px}
+.hide{display:none!important}
+svg text{fill:var(--muted);font-size:11px}
+.chart{width:100%;height:auto}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+@media (max-width:600px){h1{font-size:18px}.kpi .val{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Mój budżet i dziennik</h1>
+    <div class="tabs">
+      <button class="tab active" data-tab="budget">Budżet</button>
+      <button class="tab" data-tab="trading">Dziennik tradingowy</button>
+    </div>
+  </header>
+
+  <!-- ================= BUDŻET ================= -->
+  <section id="tab-budget">
+    <div class="grid g3">
+      <div class="kpi big"><div class="lab">Ile mam pieniędzy (konto)</div><div class="val" id="b-cash">–</div></div>
+      <div class="kpi"><div class="lab">Wartość inwestycji (portfel)</div><div class="val" id="b-port">–</div></div>
+      <div class="kpi"><div class="lab">Majątek razem</div><div class="val" id="b-net">–</div><div class="sub" id="b-net-chg"></div></div>
+    </div>
+
+    <div class="card">
+      <h2>Dodaj wpis</h2>
+      <form class="f" id="b-form">
+        <div><label for="b-date">Data</label><input type="date" id="b-date" required></div>
+        <div><label for="b-cat">Kategoria</label>
+          <select id="b-cat">
+            <option>Przychód</option><option>Edukacja</option><option>Inwestycje</option>
+            <option>Wydatki osobiste</option><option>Wycena inwestycji</option>
+          </select>
+        </div>
+        <div><label for="b-amount">Kwota (zł)</label><input type="number" id="b-amount" step="0.01" required></div>
+        <div><label for="b-desc">Opis</label><input type="text" id="b-desc" maxlength="80" placeholder="np. obiad"></div>
+        <div><button type="submit">Dodaj</button></div>
+      </form>
+      <div class="foot">Wycena inwestycji: zmiana wartości portfela (może być ujemna, np. −20). Pozostałe kwoty zawsze dodatnie.</div>
+    </div>
+
+    <div class="card">
+      <h2>Ten miesiąc <span class="muted" id="b-month-label"></span></h2>
+      <div class="grid g5">
+        <div class="kpi"><div class="lab">Przychody</div><div class="val" id="m-inc">–</div></div>
+        <div class="kpi"><div class="lab">Edukacja</div><div class="val" id="m-edu">–</div></div>
+        <div class="kpi"><div class="lab">Inwestycje</div><div class="val" id="m-inv">–</div></div>
+        <div class="kpi"><div class="lab">Wydatki osobiste</div><div class="val" id="m-pers">–</div></div>
+        <div class="kpi"><div class="lab">Zostaje z przychodu</div><div class="val" id="m-keep">–</div></div>
+      </div>
+      <div class="grid g3" style="margin-top:14px" id="limits"></div>
+    </div>
+
+    <div class="card">
+      <h2>Twoja poprawa</h2>
+      <div class="cmp">
+        <div class="kpi"><div class="lab">vs poprzedni miesiąc</div><div class="val" id="imp-m">–</div><div class="sub" id="imp-m-t"></div></div>
+        <div class="kpi"><div class="lab">vs ten sam miesiąc rok temu</div><div class="val" id="imp-y">–</div><div class="sub" id="imp-y-t"></div></div>
+        <div class="kpi"><div class="lab">Wydatki: ostatnie 7 dni vs poprzednie 7</div><div class="val" id="imp-d">–</div><div class="sub" id="imp-d-t"></div></div>
+      </div>
+      <div class="foot">Im wyższy procent, tym lepiej. „Zostaje z przychodu” = (przychody − edukacja − wydatki osobiste) / przychody.</div>
+    </div>
+
+    <div class="card">
+      <h2>Majątek w czasie (ostatnie 12 miesięcy)</h2>
+      <svg id="chart-net" class="chart" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Wykres majątku"></svg>
+      <div class="foot" id="chart-net-foot"></div>
+    </div>
+
+    <div class="card">
+      <h2>Podsumowanie roku <span class="muted" id="year-label"></span></h2>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th>Miesiąc</th><th class="num">Przychody</th><th class="num">Edukacja</th><th class="num">Wydatki osob.</th>
+            <th class="num">Inwestycje</th><th class="num">Zostaje</th><th class="num">Poprawa</th><th class="num">Konto na koniec</th><th class="num">Portfel na koniec</th>
+          </tr></thead>
+          <tbody id="year-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Wpisy</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Data</th><th>Kategoria</th><th>Opis</th><th class="num">Kwota</th><th></th></tr></thead>
+          <tbody id="b-entries"></tbody>
+        </table>
+      </div>
+      <div class="foot" id="b-entries-foot"></div>
+    </div>
+
+    <div class="card">
+      <h2>Ustawienia budżetu</h2>
+      <div class="grid g4">
+        <div><label for="s-date">Data startu</label><input type="date" id="s-date"></div>
+        <div><label for="s-cash">Konto w dniu startu (zł)</label><input type="number" id="s-cash" step="0.01"></div>
+        <div><label for="s-port">Portfel w dniu startu (zł)</label><input type="number" id="s-port" step="0.01"></div>
+        <div><label for="s-limit-edu">Limit miesięczny: Edukacja (zł)</label><input type="number" id="s-limit-edu" step="0.01"></div>
+        <div><label for="s-limit-pers">Limit miesięczny: Wydatki osobiste (zł)</label><input type="number" id="s-limit-pers" step="0.01"></div>
+        <div><label for="s-goal-inv">Cel wpłat na inwestycje / mies. (zł)</label><input type="number" id="s-goal-inv" step="0.01"></div>
+      </div>
+      <div class="row-actions"><button id="s-save">Zapisz ustawienia</button></div>
+    </div>
+  </section>
+
+  <!-- ================= DZIENNIK TRADINGOWY ================= -->
+  <section id="tab-trading" class="hide">
+    <div class="grid g4">
+      <div class="kpi big"><div class="lab">Kapitał na koncie tradingowym</div><div class="val" id="t-equity">–</div><div class="sub" id="t-equity-sub"></div></div>
+      <div class="kpi"><div class="lab">Wynik netto (zamknięte)</div><div class="val" id="t-pnl">–</div><div class="sub" id="t-pnl-sub"></div></div>
+      <div class="kpi"><div class="lab">Win rate</div><div class="val" id="t-wr">–</div><div class="sub" id="t-wr-sub"></div></div>
+      <div class="kpi"><div class="lab">Profit factor</div><div class="val" id="t-pf">–</div><div class="sub" id="t-pf-sub"></div></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>Nowa transakcja</h2>
+      <form class="f" id="t-form">
+        <div><label for="t-date">Data wejścia</label><input type="date" id="t-date" required></div>
+        <div><label for="t-ticker">Instrument</label><input type="text" id="t-ticker" maxlength="20" placeholder="np. EURUSD, BTC, AAPL" required></div>
+        <div><label for="t-dir">Kierunek</label>
+          <select id="t-dir"><option>Long</option><option>Short</option></select></div>
+        <div><label for="t-entry">Cena wejścia</label><input type="number" id="t-entry" step="any" required></div>
+        <div><label for="t-exit">Cena wyjścia (puste = otwarta)</label><input type="number" id="t-exit" step="any"></div>
+        <div><label for="t-qty">Ilość / wielkość</label><input type="number" id="t-qty" step="any" required></div>
+        <div><label for="t-stop">Stop-loss (cena)</label><input type="number" id="t-stop" step="any"></div>
+        <div><label for="t-fee">Prowizje + opłaty (zł)</label><input type="number" id="t-fee" step="0.01" value="0"></div>
+        <div><label for="t-setup">Setup</label><input type="text" id="t-setup" maxlength="40" placeholder="np. breakout, pullback"></div>
+        <div><label for="t-emotion">Emocje przy wejściu</label>
+          <select id="t-emotion"><option>Spokój</option><option>Pewność</option><option>Strach</option><option>Chciwość</option><option>FOMO</option><option>Zemsta na rynku</option><option>Nuda</option></select></div>
+        <div><label for="t-plan">Trzymałem się planu?</label>
+          <select id="t-plan"><option>Tak</option><option>Nie</option></select></div>
+        <div style="grid-column:1/-1"><label for="t-notes">Notatki (dlaczego wszedłem, co zrobiłem źle/dobrze)</label><textarea id="t-notes"></textarea></div>
+        <div><button type="submit">Zapisz transakcję</button></div>
+      </form>
+      <div class="foot">Wynik liczony automatycznie. R = wynik netto / ryzyko (|wejście − stop| × ilość), jeśli podasz stop-loss.</div>
+    </div>
+
+    <div class="card">
+      <h2>Krzywa kapitału</h2>
+      <svg id="chart-eq" class="chart" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Krzywa kapitału"></svg>
+      <div class="foot" id="chart-eq-foot"></div>
+    </div>
+
+    <div class="card">
+      <h2>Statystyki</h2>
+      <div class="grid g4" id="t-stats"></div>
+    </div>
+
+    <div class="card">
+      <h2>Dyscyplina i emocje</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Grupa</th><th class="num">Transakcje</th><th class="num">Win rate</th><th class="num">Średni wynik</th><th class="num">Suma</th></tr></thead>
+          <tbody id="t-groups"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Dziennik transakcji</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Data</th><th>Instrument</th><th>Kier.</th><th class="num">Wejście</th><th class="num">Wyjście</th><th class="num">Wynik netto</th><th class="num">R</th><th>Setup / emocje</th><th>Plan</th><th></th></tr></thead>
+          <tbody id="t-list"></tbody>
+        </table>
+      </div>
+      <div class="foot" id="t-list-foot"></div>
+    </div>
+
+    <div class="card">
+      <h2>Ustawienia tradingu</h2>
+      <div class="grid g3">
+        <div><label for="t-cap">Kapitał startowy na koncie tradingowym (zł)</label><input type="number" id="t-cap" step="0.01"></div>
+      </div>
+      <div class="row-actions"><button id="t-save-cap">Zapisz kapitał</button></div>
+    </div>
+  </section>
+
+  <div class="card">
+    <h2>Kopia zapasowa</h2>
+    <div class="muted">Dane są w tej przeglądarce. Zrób kopię przed wyczyszczeniem przeglądarki albo przy zmianie komputera.</div>
+    <div class="row-actions">
+      <button class="sec" id="export">Pobierz kopię (JSON)</button>
+      <button class="sec" id="export-csv">Pobierz transakcje (CSV)</button>
+      <label class="sec" style="display:inline-block;padding:10px 14px;border-radius:10px;cursor:pointer;background:var(--kpi);color:var(--accent);font-weight:600;margin:0">Wczytaj kopię<input type="file" id="import" accept="application/json" style="display:none"></label>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var KEY = "moj-budzet-v2", OLD_KEY = "moj-budzet-v1";
+  var MONTHS = ["Styczeń","Luty","Marzec","Kwiecień","Maj","Czerwiec","Lipiec","Sierpień","Wrzesień","Październik","Listopad","Grudzień"];
+  var EMOTIONS = ["Spokój","Pewność","Strach","Chciwość","FOMO","Zemsta na rynku","Nuda"];
+
+  // ---------- helpers ----------
+  function p2(n){ return (n<10?"0":"")+n; }
+  function iso(d){ return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()); }
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+  function money(n){ if(!isFinite(n)) return "–"; return (Math.round(n*100)/100).toLocaleString("pl-PL",{minimumFractionDigits:2,maximumFractionDigits:2})+" zł"; }
+  function num(n,d){ if(!isFinite(n)) return "–"; return n.toLocaleString("pl-PL",{minimumFractionDigits:0,maximumFractionDigits:d==null?4:d}); }
+  function pct(v){ return v===null||!isFinite(v) ? "–" : Math.round(v*100)+"%"; }
+  function signedPct(v){ return v===null||!isFinite(v) ? "brak" : (v>0?"+":"")+Math.round(v*100)+"%"; }
+  function sgnMoney(n){ return (n>0?"+":"")+money(n); }
+  function toNum(v){ var x = parseFloat(v); return isNaN(x)?null:x; }
+  function $(id){ return document.getElementById(id); }
+
+  // ---------- state ----------
+  var state = load();
+  function defaultState(){
+    var now = new Date();
+    return {
+      budget: {
+        settings: { startDate: iso(new Date(now.getFullYear(), now.getMonth()-1, 1)), startCash: 0, startPort: 0,
+                    limitEdu: 0, limitPers: 0, goalInv: 0 },
+        entries: []
+      },
+      trading: { capital: 0, trades: [] }
+    };
+  }
+  function load(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(raw){ return normalize(JSON.parse(raw)); }
+      var old = localStorage.getItem(OLD_KEY);
+      if(old){
+        var o = JSON.parse(old), d = defaultState();
+        d.budget.settings = Object.assign(d.budget.settings, o.settings||{});
+        d.budget.entries = o.entries||[];
+        return d;
+      }
+    }catch(e){}
+    return defaultState();
+  }
+  function normalize(s){
+    var d = defaultState();
+    if(s && s.budget){
+      d.budget.settings = Object.assign(d.budget.settings, s.budget.settings||{});
+      d.budget.entries = Array.isArray(s.budget.entries)? s.budget.entries : [];
+    }
+    if(s && s.trading){
+      d.trading.capital = +s.trading.capital || 0;
+      d.trading.trades = Array.isArray(s.trading.trades)? s.trading.trades : [];
+    }
+    return d;
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+  }
+  function nextId(list){
+    var m = 0; for(var i=0;i<list.length;i++){ if(list[i].id>m) m=list[i].id; } return m+1;
+  }
+
+  // ---------- budget math ----------
+  var B = function(){ return state.budget; };
+  function sumCat(cat, from, to){
+    var t = 0, L = B().entries;
+    for(var i=0;i<L.length;i++){ var e=L[i];
+      if(e.cat!==cat || e.date<from || e.date>to) continue; t += e.amount; }
+    return t;
+  }
+  function periodStats(from, to){
+    var inc = sumCat("Przychód",from,to), edu = sumCat("Edukacja",from,to),
+        pers = sumCat("Wydatki osobiste",from,to), inv = sumCat("Inwestycje",from,to);
+    return { inc:inc, edu:edu, pers:pers, inv:inv, spend:edu+pers,
+             keep: inc>0 ? (inc-edu-pers)/inc : null };
+  }
+  function monthRange(y,m){ return [iso(new Date(y,m,1)), iso(new Date(y,m+1,0))]; }
+  function balanceAt(untilISO){
+    var s = B().settings.startDate, b = +B().settings.startCash || 0, L = B().entries;
+    for(var i=0;i<L.length;i++){ var e=L[i];
+      if(e.date<s || (untilISO && e.date>untilISO)) continue;
+      if(e.cat==="Przychód") b += e.amount;
+      else if(e.cat==="Edukacja"||e.cat==="Wydatki osobiste"||e.cat==="Inwestycje") b -= e.amount; }
+    return b;
+  }
+  function portfolioAt(untilISO){
+    var s = B().settings.startDate, p = +B().settings.startPort || 0, L = B().entries;
+    for(var i=0;i<L.length;i++){ var e=L[i];
+      if(e.date<s || (untilISO && e.date>untilISO)) continue;
+      if(e.cat==="Inwestycje"||e.cat==="Wycena inwestycji") p += e.amount; }
+    return p;
+  }
+  function improvement(cur, prev){
+    if(cur===null || prev===null || prev===0) return null;
+    return (cur-prev)/Math.abs(prev);
+  }
+  function setImp(valId, subId, v, good, bad, none){
+    var el=$(valId), sub=$(subId);
+    if(v===null){ el.textContent="brak"; el.className="val"; sub.textContent=none; }
+    else { el.textContent=signedPct(v); el.className="val "+(v>=0?"pos":"neg"); sub.textContent = v>=0?good:bad; }
+  }
+
+  // ---------- budget render ----------
+  function renderBudget(){
+    var now = new Date(), y = now.getFullYear(), m = now.getMonth();
+    var cash = balanceAt(null), port = portfolioAt(null);
+    $("b-cash").textContent = money(cash);
+    $("b-port").textContent = money(port);
+    $("b-net").textContent = money(cash+port);
+    var prevMonthEnd = iso(new Date(y,m,0));
+    var prevNet = balanceAt(prevMonthEnd)+portfolioAt(prevMonthEnd);
+    var startNet = (+B().settings.startCash||0)+(+B().settings.startPort||0);
+    $("b-net-chg").textContent = "Od startu: "+sgnMoney((cash+port)-startNet)+" | względem końca poprzedniego miesiąca: "+sgnMoney((cash+port)-prevNet);
+
+    $("b-month-label").textContent = "("+MONTHS[m]+" "+y+")";
+    var mr = monthRange(y,m), cur = periodStats(mr[0],mr[1]);
+    var pr = monthRange(y,m-1), prev = periodStats(pr[0],pr[1]);
+    var ly = monthRange(y-1,m), lastY = periodStats(ly[0],ly[1]);
+    $("m-inc").textContent = money(cur.inc);
+    $("m-edu").textContent = money(cur.edu);
+    $("m-inv").textContent = money(cur.inv);
+    $("m-pers").textContent = money(cur.pers);
+    $("m-keep").textContent = pct(cur.keep);
+
+    // limits progress
+    var lim = [];
+    function limitCard(label, spent, limit){
+      if(!limit) return "";
+      var p = Math.min(spent/limit, 1.5), over = spent>limit;
+      return '<div class="kpi"><div class="lab">'+esc(label)+'</div><div class="val '+(over?"neg":"")+'">'+money(spent)+' / '+money(limit)+'</div>'+
+             '<div class="bar"><span class="'+(over?"over":"")+'" style="width:'+Math.min(p*100,100).toFixed(0)+'%"></span></div>'+
+             '<div class="sub">'+(over?"Przekroczono o "+money(spent-limit):"Zostało "+money(limit-spent))+'</div></div>';
+    }
+    lim.push(limitCard("Limit: Edukacja", cur.edu, +B().settings.limitEdu));
+    lim.push(limitCard("Limit: Wydatki osobiste", cur.pers, +B().settings.limitPers));
+    var goal = +B().settings.goalInv;
+    if(goal){
+      lim.push('<div class="kpi"><div class="lab">Cel wpłat na inwestycje</div><div class="val">'+money(cur.inv)+' / '+money(goal)+'</div>'+
+               '<div class="bar"><span style="width:'+Math.min(cur.inv/goal*100,100).toFixed(0)+'%"></span></div>'+
+               '<div class="sub">'+(cur.inv>=goal?"Cel osiągnięty":"Brakuje "+money(goal-cur.inv))+'</div></div>');
+    }
+    $("limits").innerHTML = lim.join("");
+
+    setImp("imp-m","imp-m-t", improvement(cur.keep, prev.keep),
+      "Zarządzasz lepiej niż w poprzednim miesiącu","Zarządzasz gorzej niż w poprzednim miesiącu","Za mało danych z poprzedniego miesiąca");
+    setImp("imp-y","imp-y-t", improvement(cur.keep, lastY.keep),
+      "Lepiej niż rok temu","Gorzej niż rok temu","Za mało danych sprzed roku");
+    var d7 = periodStats(iso(new Date(y,m,now.getDate()-6)), iso(now));
+    var p7 = periodStats(iso(new Date(y,m,now.getDate()-13)), iso(new Date(y,m,now.getDate()-7)));
+    var dImp = p7.spend>0 ? (p7.spend-d7.spend)/p7.spend : null;
+    setImp("imp-d","imp-d-t", dImp, "Wydajesz mniej niż tydzień wcześniej","Wydajesz więcej niż tydzień wcześniej","Za mało danych z poprzednich 7 dni");
+
+    drawNetChart(now);
+    renderYear(y);
+    renderEntries();
+  }
+
+  function drawNetChart(now){
+    var svg = $("chart-net"), pts = [], labels = [];
+    for(var k=11;k>=0;k--){
+      var d = new Date(now.getFullYear(), now.getMonth()-k+1, 0);
+      var endISO = iso(d);
+      pts.push(balanceAt(endISO)+portfolioAt(endISO));
+      labels.push(MONTHS[d.getMonth()].slice(0,3));
+    }
+    var W=700,H=220,pl=50,pr=12,pt=14,pb=26;
+    var min=Math.min.apply(null,pts), max=Math.max.apply(null,pts);
+    if(min===max){ min-=1; max+=1; }
+    function X(i){ return pl + i*(W-pl-pr)/(pts.length-1); }
+    function Y(v){ return pt + (max-v)*(H-pt-pb)/(max-min); }
+    var poly = pts.map(function(v,i){ return X(i).toFixed(1)+","+Y(v).toFixed(1); }).join(" ");
+    var s = '<line x1="'+pl+'" y1="'+(H-pb)+'" x2="'+(W-pr)+'" y2="'+(H-pb)+'" stroke="currentColor" opacity=".2"/>';
+    s += '<text x="4" y="'+(pt+4)+'">'+num(max,0)+'</text><text x="4" y="'+(H-pb)+'">'+num(min,0)+'</text>';
+    s += '<polyline points="'+poly+'" fill="none" stroke="var(--accent)" stroke-width="2.5"/>';
+    pts.forEach(function(v,i){
+      s += '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="3" fill="var(--accent)"/>';
+      s += '<text x="'+(X(i)-12).toFixed(1)+'" y="'+(H-8)+'">'+labels[i]+'</text>';
+    });
+    svg.innerHTML = s;
+    var first = pts[0], last = pts[pts.length-1];
+    $("chart-net-foot").textContent = "Start okresu: "+money(first)+" → teraz: "+money(last)+" ("+sgnMoney(last-first)+")";
+  }
+
+  function renderYear(y){
+    $("year-label").textContent = "("+y+")";
+    var html="", prevKeep=null;
+    for(var m=0;m<12;m++){
+      var r = monthRange(y,m), s = periodStats(r[0],r[1]);
+      var has = s.inc>0 || s.spend>0 || s.inv>0;
+      var imp = (has && prevKeep!==null) ? improvement(s.keep, prevKeep) : null;
+      var impHtml = imp===null ? '<span class="muted">–</span>' : '<span class="'+(imp>=0?"pos":"neg")+'">'+signedPct(imp)+'</span>';
+      var show = has || r[0] >= B().settings.startDate;
+      html += "<tr><td>"+MONTHS[m]+"</td><td class='num'>"+money(s.inc)+"</td><td class='num'>"+money(s.edu)+"</td><td class='num'>"+money(s.pers)+"</td><td class='num'>"+money(s.inv)+"</td><td class='num'>"+pct(s.keep)+"</td><td class='num'>"+impHtml+"</td><td class='num'>"+(show?money(balanceAt(r[1])):"–")+"</td><td class='num'>"+(show?money(portfolioAt(r[1])):"–")+"</td></tr>";
+      if(s.keep!==null) prevKeep = s.keep;
+    }
+    $("year-body").innerHTML = html;
+  }
+
+  function renderEntries(){
+    var L = B().entries.slice().sort(function(a,b){ return a.date<b.date?1:(a.date>b.date?-1:b.id-a.id); });
+    var html = "";
+    L.slice(0,60).forEach(function(e){
+      html += "<tr><td>"+esc(e.date)+"</td><td><span class='tag'>"+esc(e.cat)+"</span></td><td>"+esc(e.desc)+"</td><td class='num'>"+money(e.amount)+"</td><td class='num'><button class='ghost' data-del-b='"+e.id+"'>Usuń</button></td></tr>";
+    });
+    $("b-entries").innerHTML = html;
+    $("b-entries-foot").textContent = L.length ? "Pokazano "+Math.min(60,L.length)+" z "+L.length+" wpisów." : "Brak wpisów. Dodaj pierwszy powyżej.";
+  }
+
+  // ---------- trading math ----------
+  function tradeCalc(t){
+    var dir = t.dir==="Short" ? -1 : 1;
+    var closed = t.exit!==null && t.exit!==undefined && isFinite(t.exit);
+    var gross = closed ? (t.exit - t.entry) * t.qty * dir : null;
+    var net = closed ? gross - (+t.fee||0) : null;
+    var risk = (t.stop!==null && t.stop!==undefined && isFinite(t.stop)) ? Math.abs(t.entry - t.stop) * t.qty : null;
+    var R = (closed && risk && risk>0) ? net/risk : null;
+    return { closed:closed, gross:gross, net:net, risk:risk, R:R };
+  }
+  function closedTrades(){
+    return state.trading.trades.filter(function(t){ return t.exit!==null && t.exit!==undefined && isFinite(t.exit); })
+      .map(function(t){ var c = tradeCalc(t); return { t:t, c:c }; })
+      .sort(function(a,b){ return a.t.date<b.t.date?-1:(a.t.date>b.t.date?1:a.t.id-b.t.id); });
+  }
+  function stats(list){
+    var n = list.length;
+    if(!n) return null;
+    var wins = list.filter(function(x){ return x.c.net>0; }), losses = list.filter(function(x){ return x.c.net<=0; });
+    var sumW = wins.reduce(function(s,x){ return s+x.c.net; },0);
+    var sumL = losses.reduce(function(s,x){ return s+x.c.net; },0);
+    var wr = wins.length/n;
+    var avgW = wins.length? sumW/wins.length : 0, avgL = losses.length? sumL/losses.length : 0;
+    var pf = sumL<0 ? sumW/Math.abs(sumL) : (sumW>0 ? Infinity : null);
+    var total = sumW+sumL;
+    var expectancy = wr*avgW + (1-wr)*avgL;
+    var Rs = list.filter(function(x){ return x.c.R!==null; }).map(function(x){ return x.c.R; });
+    var avgR = Rs.length ? Rs.reduce(function(a,b){return a+b;},0)/Rs.length : null;
+    var best = Math.max.apply(null, list.map(function(x){return x.c.net;}));
+    var worst = Math.min.apply(null, list.map(function(x){return x.c.net;}));
+    return { n:n, wins:wins.length, losses:losses.length, wr:wr, avgW:avgW, avgL:avgL, pf:pf, total:total, expectancy:expectancy, avgR:avgR, best:best, worst:worst };
+  }
+  function drawdown(list){
+    var cap = +state.trading.capital||0, eq = cap, peak = cap, maxDD = 0, maxDDpct = 0, pts=[cap];
+    list.forEach(function(x){
+      eq += x.c.net; pts.push(eq);
+      if(eq>peak) peak = eq;
+      var dd = peak-eq; if(dd>maxDD){ maxDD = dd; maxDDpct = peak>0 ? dd/peak : 0; }
+    });
+    return { maxDD:maxDD, maxDDpct:maxDDpct, pts:pts, equity:eq };
+  }
+
+  function renderTrading(){
+    var cl = closedTrades();
+    var st = stats(cl), dd = drawdown(cl);
+    var cap = +state.trading.capital||0;
+    $("t-equity").textContent = money(dd.equity);
+    $("t-equity-sub").textContent = cap ? "Zwrot: "+(cap?((dd.equity-cap)/cap*100).toFixed(1).replace(".",",")+"%":"–") : "Ustaw kapitał startowy poniżej";
+    if(st){
+      $("t-pnl").textContent = sgnMoney(st.total);
+      $("t-pnl").className = "val "+(st.total>=0?"pos":"neg");
+      $("t-pnl-sub").textContent = st.n+" zamkniętych transakcji";
+      $("t-wr").textContent = pct(st.wr);
+      $("t-wr-sub").textContent = st.wins+" wygranych / "+st.losses+" przegranych";
+      $("t-pf").textContent = st.pf===Infinity ? "∞" : (st.pf===null? "–" : st.pf.toFixed(2).replace(".",","));
+      $("t-pf-sub").textContent = "Powyżej 1,5 to solidnie";
+    } else {
+      $("t-pnl").textContent="–"; $("t-pnl").className="val"; $("t-pnl-sub").textContent="Brak zamkniętych transakcji";
+      $("t-wr").textContent="–"; $("t-wr-sub").textContent=""; $("t-pf").textContent="–"; $("t-pf-sub").textContent="";
+    }
+
+    drawEquity(dd.pts);
+    $("chart-eq-foot").textContent = cl.length ? "Maks. obsunięcie kapitału: "+money(dd.maxDD)+" ("+Math.round(dd.maxDDpct*100)+"%)" : "Krzywa pojawi się po zamknięciu pierwszej transakcji.";
+
+    var stHtml = "";
+    if(st){
+      var discipline = cl.filter(function(x){ return x.t.plan==="Tak"; });
+      var off = cl.filter(function(x){ return x.t.plan!=="Tak"; });
+      var sd = stats(discipline), so = stats(off);
+      stHtml += kpi("Średni wynik na transakcję", sgnMoney(st.expectancy), "Oczekiwana wartość (expectancy)", st.expectancy>=0?"pos":"neg");
+      stHtml += kpi("Średnia wygrana", sgnMoney(st.avgW), "przy wygranej");
+      stHtml += kpi("Średnia strata", sgnMoney(st.avgL), "przy przegranej", "neg");
+      stHtml += kpi("Średnie R", st.avgR===null? "–" : st.avgR.toFixed(2).replace(".",","), "wynik w jednostkach ryzyka");
+      stHtml += kpi("Najlepsza transakcja", sgnMoney(st.best), "");
+      stHtml += kpi("Najgorsza transakcja", sgnMoney(st.worst), "", "neg");
+      stHtml += kpi("Maks. obsunięcie", money(dd.maxDD), Math.round(dd.maxDDpct*100)+"% od szczytu", "neg");
+      stHtml += kpi("Dyscyplina", sd&&sd.n? pct(sd.wr) : "–", "Win rate, gdy trzymałeś się planu"+(so&&so.n? " ("+pct(so.wr)+" gdy nie)" : ""));
+    } else {
+      stHtml = '<div class="muted">Statystyki pojawią się po zamknięciu pierwszej transakcji.</div>';
+    }
+    $("t-stats").innerHTML = stHtml;
+
+    // groups by emotion and by setup
+    var gh = "";
+    gh += groupRows("Emocje", cl, function(x){ return x.t.emotion||"–"; });
+    gh += groupRows("Setup", cl, function(x){ return x.t.setup||"–"; });
+    gh += groupRows("Plan", cl, function(x){ return x.t.plan==="Tak"?"Trzymałem się planu":"Odszedłem od planu"; });
+    $("t-groups").innerHTML = gh || '<tr><td colspan="5" class="muted">Brak danych.</td></tr>';
+
+    renderTradeList();
+  }
+  function kpi(lab,val,sub,cls){
+    return '<div class="kpi"><div class="lab">'+esc(lab)+'</div><div class="val '+(cls||"")+'">'+esc(val)+'</div><div class="sub">'+esc(sub||"")+'</div></div>';
+  }
+  function groupRows(name, cl, keyFn){
+    var g = {};
+    cl.forEach(function(x){
+      var k = keyFn(x); if(!g[k]) g[k] = [];
+      g[k].push(x);
+    });
+    var keys = Object.keys(g).sort();
+    return keys.map(function(k){
+      var s = stats(g[k]);
+      return "<tr><td>"+esc(name+": "+k)+"</td><td class='num'>"+s.n+"</td><td class='num'>"+pct(s.wr)+"</td><td class='num "+(s.expectancy>=0?"pos":"neg")+"'>"+sgnMoney(s.expectancy)+"</td><td class='num "+(s.total>=0?"pos":"neg")+"'>"+sgnMoney(s.total)+"</td></tr>";
+    }).join("");
+  }
+
+  function drawEquity(pts){
+    var svg = $("chart-eq");
+    if(pts.length<2){ svg.innerHTML = ""; return; }
+    var W=700,H=220,pl=60,pr=12,pt=14,pb=24;
+    var min=Math.min.apply(null,pts), max=Math.max.apply(null,pts);
+    if(min===max){ min-=1; max+=1; }
+    function X(i){ return pl + i*(W-pl-pr)/(pts.length-1); }
+    function Y(v){ return pt + (max-v)*(H-pt-pb)/(max-min); }
+    var poly = pts.map(function(v,i){ return X(i).toFixed(1)+","+Y(v).toFixed(1); }).join(" ");
+    var zero = Y(0);
+    var s = '<line x1="'+pl+'" y1="'+(H-pb)+'" x2="'+(W-pr)+'" y2="'+(H-pb)+'" stroke="currentColor" opacity=".2"/>';
+    s += '<text x="4" y="'+(pt+4)+'">'+num(max,0)+'</text><text x="4" y="'+(H-pb)+'">'+num(min,0)+'</text>';
+    s += '<polyline points="'+poly+'" fill="none" stroke="var(--accent)" stroke-width="2.5"/>';
+    svg.innerHTML = s;
+  }
+
+  function renderTradeList(){
+    var L = state.trading.trades.slice().sort(function(a,b){ return a.date<b.date?1:(a.date>b.date?-1:b.id-a.id); });
+    var html = "";
+    L.slice(0,200).forEach(function(t){
+      var c = tradeCalc(t);
+      var res = c.closed ? '<span class="'+(c.net>=0?"pos":"neg")+'">'+sgnMoney(c.net)+'</span>' : '<span class="muted">otwarta</span>';
+      var R = c.R===null ? "–" : c.R.toFixed(2).replace(".",",")+"R";
+      var setup = esc(t.setup||"–")+"<div class='muted'>"+esc(t.emotion||"")+"</div>";
+      html += "<tr><td>"+esc(t.date)+"</td><td><b>"+esc(t.ticker)+"</b></td><td>"+esc(t.dir)+"</td><td class='num'>"+num(t.entry)+"</td><td class='num'>"+(c.closed?num(t.exit):"–")+"</td><td class='num'>"+res+"</td><td class='num'>"+R+"</td><td>"+setup+"</td><td>"+esc(t.plan)+"</td><td class='num'><button class='ghost' data-del-t='"+t.id+"'>Usuń</button></td></tr>";
+      if(t.notes){ html += "<tr><td colspan='10' class='muted' style='border-bottom:1px solid var(--line)'>"+esc(t.notes)+"</td></tr>"; }
+    });
+    $("t-list").innerHTML = html || '<tr><td colspan="10" class="muted">Brak transakcji. Dodaj pierwszą powyżej.</td></tr>';
+    $("t-list-foot").textContent = L.length ? "Pokazano "+Math.min(200,L.length)+" z "+L.length+" transakcji." : "";
+  }
+
+  // ---------- events ----------
+  var tabs = document.querySelectorAll(".tab");
+  tabs.forEach(function(b){
+    b.addEventListener("click", function(){
+      tabs.forEach(function(x){ x.classList.remove("active"); });
+      b.classList.add("active");
+      $("tab-budget").classList.toggle("hide", b.dataset.tab!=="budget");
+      $("tab-trading").classList.toggle("hide", b.dataset.tab!=="trading");
+    });
+  });
+
+  $("b-form").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var date=$("b-date").value, cat=$("b-cat").value, amount=parseFloat($("b-amount").value), desc=$("b-desc").value.trim();
+    if(!date || isNaN(amount) || amount===0) return;
+    if(cat!=="Wycena inwestycji") amount = Math.abs(amount);
+    B().entries.push({ id:nextId(B().entries), date:date, cat:cat, amount:amount, desc:desc });
+    save(); $("b-amount").value=""; $("b-desc").value=""; renderBudget();
+  });
+  $("b-entries").addEventListener("click", function(ev){
+    var id = ev.target.getAttribute && ev.target.getAttribute("data-del-b");
+    if(!id) return;
+    B().entries = B().entries.filter(function(e){ return e.id!==+id; });
+    save(); renderBudget();
+  });
+  $("s-save").addEventListener("click", function(){
+    var s = B().settings;
+    s.startDate = $("s-date").value || s.startDate;
+    s.startCash = toNum($("s-cash").value)||0;
+    s.startPort = toNum($("s-port").value)||0;
+    s.limitEdu = toNum($("s-limit-edu").value)||0;
+    s.limitPers = toNum($("s-limit-pers").value)||0;
+    s.goalInv = toNum($("s-goal-inv").value)||0;
+    save(); renderBudget();
+  });
+
+  $("t-form").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var entry = toNum($("t-entry").value), qty = toNum($("t-qty").value);
+    if(entry===null || qty===null || qty<=0) return;
+    var t = {
+      id: nextId(state.trading.trades),
+      date: $("t-date").value,
+      ticker: $("t-ticker").value.trim().toUpperCase(),
+      dir: $("t-dir").value,
+      entry: entry,
+      exit: toNum($("t-exit").value),
+      qty: qty,
+      stop: toNum($("t-stop").value),
+      fee: toNum($("t-fee").value)||0,
+      setup: $("t-setup").value.trim(),
+      emotion: $("t-emotion").value,
+      plan: $("t-plan").value,
+      notes: $("t-notes").value.trim()
+    };
+    if(!t.ticker) return;
+    state.trading.trades.push(t);
+    save();
+    ["t-ticker","t-entry","t-exit","t-qty","t-stop","t-setup","t-notes"].forEach(function(id){ $(id).value=""; });
+    $("t-fee").value="0";
+    renderTrading();
+  });
+  $("t-list").addEventListener("click", function(ev){
+    var id = ev.target.getAttribute && ev.target.getAttribute("data-del-t");
+    if(!id) return;
+    state.trading.trades = state.trading.trades.filter(function(t){ return t.id!==+id; });
+    save(); renderTrading();
+  });
+  $("t-save-cap").addEventListener("click", function(){
+    state.trading.capital = toNum($("t-cap").value)||0;
+    save(); renderTrading();
+  });
+
+  $("export").addEventListener("click", function(){
+    download("moj-budzet-backup.json", JSON.stringify(state, null, 2), "application/json");
+  });
+  $("export-csv").addEventListener("click", function(){
+    var rows = [["data","instrument","kierunek","wejscie","wyjscie","ilosc","stop","prowizja","wynik_netto","R","setup","emocje","plan","notatki"]];
+    state.trading.trades.forEach(function(t){
+      var c = tradeCalc(t);
+      rows.push([t.date,t.ticker,t.dir,t.entry,(c.closed?t.exit:""),t.qty,(t.stop==null?"":t.stop),t.fee,(c.closed?c.net.toFixed(2):""),(c.R==null?"":c.R.toFixed(2)),t.setup,t.emotion,t.plan,(t.notes||"").replace(/\n/g," ")]);
+    });
+    var csv = rows.map(function(r){ return r.map(function(v){ return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'; }).join(","); }).join("\n");
+    download("dziennik-transakcji.csv", csv, "text/csv");
+  });
+  $("import").addEventListener("change", function(ev){
+    var f = ev.target.files[0]; if(!f) return;
+    var r = new FileReader();
+    r.onload = function(){
+      try{
+        var data = JSON.parse(r.result);
+        if(!confirm("Wczytanie kopii zastąpi obecne dane. Kontynuować?")) return;
+        state = normalize(data); save(); init();
+      }catch(e){ alert("Nie udało się wczytać pliku."); }
+    };
+    r.readAsText(f);
+  });
+  function download(name, text, type){
+    var blob = new Blob([text], {type:type});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  function init(){
+    var now = new Date();
+    $("b-date").value = iso(now);
+    $("t-date").value = iso(now);
+    $("s-date").value = B().settings.startDate;
+    $("s-cash").value = B().settings.startCash;
+    $("s-port").value = B().settings.startPort;
+    $("s-limit-edu").value = B().settings.limitEdu || "";
+    $("s-limit-pers").value = B().settings.limitPers || "";
+    $("s-goal-inv").value = B().settings.goalInv || "";
+    $("t-cap").value = state.trading.capital || "";
+    renderBudget();
+    renderTrading();
+  }
+  init();
+})();
+</script>
+</body>
+</html>
